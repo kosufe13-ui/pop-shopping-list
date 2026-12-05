@@ -1,0 +1,1335 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>ポップお買い物リスト</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --ink: #16130e;
+        --cream: #fffaf0;
+        --paper: #fffdf7;
+        --yellow: #ffc800;
+        --pink: #ff5c8a;
+        --green: #35c94a;
+        --lime: #b7e332;
+        --purple: #7d63f0;
+        --gray: #c8c8c8;
+        --border: 3px solid var(--ink);
+        --shadow: 3px 3px 0 var(--ink);
+        --shadow-s: 2px 2px 0 var(--ink);
+        --radius: 18px;
+      }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif;
+        color: var(--ink);
+        background: var(--yellow);
+        min-height: 100vh;
+        position: relative;
+        overflow-x: hidden;
+      }
+      /* ポップな背景の模様（参考画像の黄色＋ピンク丸＋紫） */
+      .bg-deco { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+      .bg-deco .circle {
+        position: absolute; width: 46vmin; height: 46vmin; border-radius: 50%;
+        background: var(--pink); left: -14vmin; top: 12vh;
+      }
+      .bg-deco .blob {
+        position: absolute; width: 60vmin; height: 60vmin; background: var(--purple);
+        right: -22vmin; bottom: -18vmin; border-radius: 38% 0 0 0;
+        transform: rotate(8deg);
+      }
+      .bg-deco .dot {
+        position: absolute; width: 9vmin; height: 9vmin; border-radius: 50%;
+        background: var(--paper); right: 10vw; top: 6vh; opacity: .85;
+      }
+
+      .app {
+        position: relative; z-index: 1;
+        max-width: 540px; margin: 0 auto;
+        background: var(--cream);
+        min-height: 100vh;
+        padding: 26px 20px 56px;
+      }
+      @media (min-width: 620px) {
+        body { padding: 28px 12px 40px; }
+        .app {
+          min-height: auto;
+          border: var(--border); border-radius: 30px;
+          box-shadow: 6px 6px 0 var(--ink);
+          padding: 34px 30px 60px;
+        }
+      }
+
+      /* ---------- 見出し ---------- */
+      .headline {
+        font-size: clamp(2.1rem, 9vw, 3rem);
+        font-weight: 800; line-height: 1.18; letter-spacing: .01em;
+        margin: 6px 0 4px;
+      }
+      .headline .hl { background: linear-gradient(transparent 62%, var(--yellow) 62%); padding: 0 .06em; }
+      .subline { font-weight: 700; font-size: 1rem; margin: 8px 0 0; }
+      .subline .count-chip {
+        display: inline-block; background: var(--ink); color: #fff;
+        border-radius: 999px; padding: 3px 14px; margin-left: 6px;
+        font-size: .95rem; vertical-align: 2px;
+      }
+
+      /* ---------- 進み具合バー ---------- */
+      .progress-wrap { margin: 20px 0 4px; }
+      .progress-label { display: flex; justify-content: space-between; font-weight: 800; font-size: .9rem; margin-bottom: 6px; }
+      .progress-track {
+        height: 22px; background: #fff; border: var(--border); border-radius: 999px;
+        overflow: hidden; box-shadow: var(--shadow-s);
+      }
+      .progress-fill {
+        height: 100%; width: 0%; background: repeating-linear-gradient(-45deg, var(--green) 0 14px, #2db33f 14px 28px);
+        transition: width .45s cubic-bezier(.34,1.4,.64,1);
+      }
+      .done-banner {
+        display: none; margin-top: 14px; background: var(--pink); color: #fff;
+        border: var(--border); border-radius: 14px; box-shadow: var(--shadow-s);
+        font-weight: 800; text-align: center; padding: 10px 12px; font-size: 1.05rem;
+      }
+      .done-banner.show { display: block; animation: pop .35s cubic-bezier(.34,1.6,.64,1); }
+      @keyframes pop { from { transform: scale(.85); } to { transform: scale(1); } }
+
+      /* ---------- 追加フォーム ---------- */
+      .add-card {
+        position: relative; /* .ime-helper を入力欄の真上に重ねるための基準 */
+        margin-top: 22px; background: var(--paper); border: var(--border);
+        border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px;
+      }
+      .add-row { display: flex; gap: 10px; }
+      .add-row input[type="text"] {
+        flex: 1; min-width: 0; border: var(--border); border-radius: 12px;
+        padding: 10px 12px; font: inherit; font-weight: 700; font-size: 1.05rem;
+        background: #fff; color: var(--ink); min-height: 52px;
+      }
+      .add-row input[type="text"]::placeholder { color: #a39a86; }
+      .add-row input[type="text"]:focus { outline: 3px solid var(--yellow); outline-offset: 1px; }
+      .btn-add {
+        flex: 0 0 56px; border: var(--border); border-radius: 12px; background: var(--yellow);
+        font-size: 1.7rem; font-weight: 800; line-height: 1; cursor: pointer;
+        box-shadow: var(--shadow-s); color: var(--ink); min-height: 52px;
+      }
+      .btn-add:active { transform: translate(2px,2px); box-shadow: 0 0 0 var(--ink); }
+
+      /* IME変換確定用の補助入力欄：画面に見えないが、キーボードが開くよう
+         display:none / visibility:hidden は使わない。
+         以前は position:fixed で画面左上隅（0,0）に置いていたが、そこへ
+         フォーカスが移るたびにブラウザがその位置へスクロールしようとして
+         画面全体が1回上下に動く副作用が出た。そのため、本体入力欄の真上に
+         重なる位置（フォーム内の左上＝入力欄の開始位置付近）に absolute で
+         置き、スクロールを誘発しないようにする。フォント16pxは iOS の
+         フォーカス時ズーム防止 */
+      .ime-helper {
+        position: absolute; left: 18px; top: 18px; width: 24px; height: 24px;
+        opacity: 0; pointer-events: none; border: 0; padding: 0; margin: 0;
+        font-size: 16px; background: transparent; color: transparent;
+        caret-color: transparent;
+      }
+
+      .qty-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+      .qty-label { font-weight: 800; font-size: .9rem; }
+      .qty-ctrl { display: inline-flex; align-items: center; gap: 8px; }
+      .qty-btn {
+        width: 38px; height: 38px; border: var(--border); border-radius: 10px; background: #fff;
+        font-size: 1.15rem; font-weight: 800; cursor: pointer; box-shadow: 1.5px 1.5px 0 var(--ink); color: var(--ink);
+        display: inline-flex; align-items: center; justify-content: center;
+      }
+      .qty-btn:active { transform: translate(1px,1px); box-shadow: 0.5px 0.5px 0 var(--ink); }
+      .qty-num { font-weight: 800; font-size: 1.15rem; min-width: 2ch; text-align: center; }
+
+      .chip-label { font-weight: 800; font-size: .9rem; margin: 16px 0 8px; }
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip {
+        display: inline-flex; align-items: center; gap: 7px;
+        border: var(--border); border-radius: 999px; background: #fff;
+        padding: 8px 14px; font: inherit; font-weight: 800; font-size: .92rem;
+        cursor: pointer; min-height: 40px; color: var(--ink);
+      }
+      .chip .dotc { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ink); flex: 0 0 auto; }
+      .chip[aria-pressed="true"] { background: var(--ink); color: #fff; box-shadow: 1.5px 1.5px 0 rgba(22,19,14,.35); }
+      .chip[aria-pressed="true"] .dotc { border-color: #fff; }
+
+      /* ---------- セクション見出し ---------- */
+      .section-title { font-size: 1.3rem; font-weight: 800; margin: 34px 0 4px; display: flex; align-items: baseline; gap: 10px; }
+      .section-title small { font-size: .85rem; font-weight: 700; color: #6f6650; }
+
+      /* ---------- カゴ型カード（カード自体がカゴの形） ---------- */
+      .basket-grid {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 22px 14px; margin-top: 16px;
+      }
+      @media (max-width: 350px) { .basket-grid { grid-template-columns: 1fr; } }
+      .basket-card {
+        position: relative; display: block; width: 100%;
+        background: none; border: none; padding: 0; cursor: pointer;
+        font: inherit; color: var(--ink); text-align: center;
+        transition: transform .12s ease;
+        box-shadow: none; /* カゴカードの四角い枠の影は付けない */
+      }
+      .basket-card:active { transform: translate(2px,2px); }
+      .basket-svg { display: block; width: 100%; height: auto; }
+      .basket-plate-text {
+        position: absolute; left: 17%; top: 55.2%; width: 66%; height: 26.3%;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 1px; text-align: center; pointer-events: none;
+      }
+      .basket-visual-inner { position: relative; }
+      .basket-name { font-weight: 800; font-size: clamp(.78rem, 4.1vw, .96rem); line-height: 1.25; white-space: nowrap; }
+      .basket-count { font-weight: 700; font-size: .78rem; color: #6f6650; line-height: 1.3; white-space: nowrap; }
+      .basket-plate-text.on-dark .basket-name { color: #fff; text-shadow: 1.2px 1.2px 0 rgba(0,0,0,.30); }
+      .basket-plate-text.on-dark .basket-count { color: rgba(255,255,255,.95); text-shadow: .8px .8px 0 rgba(0,0,0,.25); }
+      .basket-plate-text.on-light .basket-name { color: var(--ink); }
+      .basket-plate-text.on-light .basket-count { color: #5a5342; }
+      .basket-count.done {
+        background: var(--green); color: #fff; border: 2px solid var(--ink);
+        border-radius: 999px; padding: 0 9px; font-weight: 800; font-size: .75rem;
+      }
+      .basket-card { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+      /* ---------- 並び替えモード ---------- */
+      .reorder-bar {
+        display: none; align-items: center; justify-content: space-between; gap: 10px;
+        margin-top: 14px; background: var(--ink); color: #fff;
+        border: var(--border); border-radius: 14px; box-shadow: var(--shadow-s);
+        padding: 8px 8px 8px 16px; font-weight: 800; font-size: .98rem;
+      }
+      .reorder-bar.show { display: flex; }
+      .reorder-bar .btn { min-height: 44px; padding: 6px 20px; }
+      .basket-grid.reordering .basket-card[data-basket-id] {
+        touch-action: none; cursor: grab;
+        outline: 3px dashed rgba(22,19,14,.55); outline-offset: 3px; border-radius: 16px;
+      }
+      .basket-grid.reordering .basket-card[data-basket-id]:not(.dragging) {
+        animation: wiggle .28s ease-in-out infinite alternate;
+      }
+      .basket-grid.drag-active .basket-card { animation: none !important; }
+      @keyframes wiggle { from { transform: rotate(-1.1deg); } to { transform: rotate(1.1deg); } }
+      .basket-card.dragging { z-index: 6; cursor: grabbing; }
+
+      /* 新しいカゴのフォーム */
+      .newbasket-form {
+        display: none; margin-top: 26px; background: var(--paper); border: var(--border);
+        border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px;
+      }
+      .newbasket-form.open { display: block; }
+      .newbasket-form h3 { margin: 0 0 12px; font-size: 1.05rem; font-weight: 800; }
+      .newbasket-form input[type="text"] {
+        width: 100%; border: var(--border); border-radius: 12px; padding: 10px 12px;
+        font: inherit; font-weight: 700; background: #fff; color: var(--ink); min-height: 48px;
+      }
+      .newbasket-preview { max-width: 210px; margin: 6px auto 2px; }
+      .swatches { display: flex; gap: 10px; margin: 14px 0 4px; flex-wrap: wrap; }
+      .swatch {
+        width: 42px; height: 42px; border-radius: 50%; border: var(--border); cursor: pointer; padding: 0;
+      }
+      .swatch[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 3px; }
+      .form-btns { display: flex; gap: 10px; margin-top: 16px; }
+      .btn {
+        border: var(--border); border-radius: 12px; font: inherit; font-weight: 800;
+        padding: 10px 18px; cursor: pointer; box-shadow: var(--shadow-s); min-height: 48px; color: var(--ink);
+      }
+      .btn:active { transform: translate(2px,2px); box-shadow: 0 0 0 var(--ink); }
+      .btn-main { background: var(--yellow); }
+      .btn-sub { background: #fff; }
+
+      /* ---------- カゴの中身ビュー ---------- */
+      .view { display: none; }
+      .view.active { display: block; animation: slidein .22s ease; }
+      @keyframes slidein { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+      .detail-head { display: flex; align-items: center; gap: 12px; }
+      .btn-back {
+        flex: 0 0 52px; width: 52px; height: 52px; border: var(--border); border-radius: 14px;
+        background: #fff; box-shadow: var(--shadow-s); cursor: pointer; color: var(--ink);
+        display: flex; align-items: center; justify-content: center;
+      }
+      .btn-back:active { transform: translate(2px,2px); box-shadow: 0 0 0 var(--ink); }
+      .btn-back svg { width: 24px; height: 24px; }
+      .detail-title { font-size: 1.55rem; font-weight: 800; line-height: 1.25; margin: 0; }
+      .detail-sub { font-weight: 700; font-size: .9rem; color: #6f6650; margin-top: 2px; }
+
+      .detail-basket-visual { margin: 20px auto 0; max-width: 320px; }
+      .detail-visual-text { text-align: center; font-weight: 800; margin: 10px 0 0; font-size: 1.02rem; }
+
+      /* カゴイラスト直下の管理ボタン（編集→削除の順に横並び1列・幅は内容に合わせたコンパクト） */
+      .basket-manage { display: flex; flex-direction: row; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+
+      .item-list { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+      .item {
+        display: flex; align-items: center; gap: 6px;
+        background: var(--paper); border: var(--border); border-radius: 14px;
+        box-shadow: var(--shadow-s); padding: 8px 10px 8px 6px;
+      }
+      .item-check {
+        flex: 0 0 auto; width: 48px; height: 48px; border: none; background: none; cursor: pointer;
+        display: flex; align-items: center; justify-content: center; padding: 0;
+      }
+      .item-check .box {
+        width: 30px; height: 30px; border: var(--border); border-radius: 9px; background: #fff;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .item-check .box svg { width: 19px; height: 19px; opacity: 0; transform: scale(.4); transition: all .15s ease; }
+      .item.done .item-check .box { background: var(--green); }
+      .item.done .item-check .box svg { opacity: 1; transform: scale(1); }
+      .item-name { flex: 1; min-width: 0; font-weight: 800; font-size: 1.05rem; overflow-wrap: anywhere; }
+      .item.done .item-name { text-decoration: line-through; text-decoration-thickness: 3px; color: #8a8069; }
+      .item .qty-ctrl { gap: 5px; }
+      .item .qty-btn { width: 34px; height: 34px; border-radius: 9px; font-size: 1rem; box-shadow: 1px 1px 0 var(--ink); }
+      .item .qty-num { font-size: 1rem; }
+      .item-del {
+        flex: 0 0 auto; width: 40px; height: 44px; border: none; background: none; cursor: pointer;
+        display: flex; align-items: center; justify-content: center; color: var(--ink); padding: 0;
+      }
+      .item-del svg { width: 20px; height: 20px; }
+
+      .empty-note {
+        margin-top: 18px; border: 3px dashed #b6ab90; border-radius: 14px;
+        padding: 22px 14px; text-align: center; font-weight: 800; color: #8a8069; background: rgba(255,255,255,.5);
+      }
+      .detail-actions { display: flex; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
+      .btn-danger { background: var(--pink); color: #fff; }
+      .btn:disabled { opacity: .45; cursor: default; box-shadow: var(--shadow-s); transform: none; }
+
+      /* ---------- カゴ削除の確認 ---------- */
+      .delete-confirm {
+        display: none; margin-top: 18px; background: #fff0f3; border: var(--border);
+        border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px;
+      }
+      .delete-confirm.open { display: block; }
+      .delete-confirm h3 { margin: 0 0 8px; font-size: 1.05rem; font-weight: 800; color: #c2183f; }
+      .delete-confirm p { margin: 0; font-weight: 700; font-size: .95rem; line-height: 1.6; }
+      .delete-confirm .form-btns { margin-top: 14px; }
+
+      .foot-note { margin-top: 40px; text-align: center; font-weight: 700; font-size: .82rem; color: #6f6650; }
+
+      /* 影なしモード（試行中）：四角い枠・カード・ボタンの右下に出る
+         黒いオフセット影をアプリ全体で外す。--shadow / --shadow-s の
+         定義自体は残してあるので、戻したいときはこのブロックを消すだけ。
+         文字の読みやすさ用の text-shadow（カゴの店名プレート）は対象外。 */
+      *, *::before, *::after { box-shadow: none !important; }
+
+      @media (prefers-reduced-motion: reduce) {
+        * { animation: none !important; transition: none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bg-deco" aria-hidden="true">
+      <div class="circle"></div>
+      <div class="blob"></div>
+      <div class="dot"></div>
+    </div>
+
+    <main class="app">
+      <!-- ===== ホーム ===== -->
+      <section class="view active" id="view-home">
+        <h1 class="headline"><span class="hl">お買い物リスト</span></h1>
+        <p class="subline">買うものをカゴに入れて、買えたらチェック！<span class="count-chip" id="remain-chip">あと 0 個</span></p>
+
+        <div class="progress-wrap" id="progress-wrap" hidden>
+          <div class="progress-label"><span>買い物の進み具合</span><span id="progress-text">0 / 0</span></div>
+          <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+          <div class="done-banner" id="done-banner">🎉 ぜんぶ買えた！おつかれさま！</div>
+        </div>
+
+        <form class="add-card" id="add-form">
+          <div class="add-row">
+            <input type="text" id="add-input" placeholder="買うもの（例：たまご）" autocomplete="off" maxlength="40" aria-label="買うもの" />
+            <button type="submit" class="btn-add" aria-label="追加する">＋</button>
+          </div>
+          <input type="text" class="ime-helper" id="add-helper" aria-hidden="true" autocomplete="off" tabindex="-1" />
+          <div class="qty-row">
+            <span class="qty-label">個数</span>
+            <span class="qty-ctrl">
+              <button type="button" class="qty-btn" id="qty-minus" aria-label="個数を減らす">−</button>
+              <span class="qty-num" id="qty-num">1</span>
+              <button type="button" class="qty-btn" id="qty-plus" aria-label="個数を増やす">＋</button>
+            </span>
+          </div>
+          <p class="chip-label">どのお店で買う？</p>
+          <div class="chips" id="basket-chips" role="group" aria-label="入れるカゴを選ぶ"></div>
+        </form>
+
+        <h2 class="section-title">お店のカゴ <small>タップで中身・長押しで並び替え</small></h2>
+        <div class="reorder-bar" id="reorder-bar">
+          <span>並び替え中… カゴをドラッグして順番を変えてね</span>
+          <button type="button" class="btn btn-main" id="btn-reorder-done">完了</button>
+        </div>
+        <div class="basket-grid" id="basket-grid"></div>
+
+        <div class="newbasket-form" id="newbasket-form">
+          <h3>新しいカゴを作る</h3>
+          <input type="text" id="newbasket-name" placeholder="お店の名前（例：市場・八百屋）" maxlength="16" aria-label="カゴの名前" />
+          <div class="newbasket-preview" id="newbasket-preview" aria-hidden="true"></div>
+          <div class="swatches" id="swatches" role="group" aria-label="カゴの色を選ぶ"></div>
+          <div class="form-btns">
+            <button type="button" class="btn btn-main" id="newbasket-create">つくる</button>
+            <button type="button" class="btn btn-sub" id="newbasket-cancel">やめる</button>
+          </div>
+        </div>
+
+        <p class="foot-note">リストはこのブラウザに自動で保存されるよ。<br />閉じても、次に開いたとき続きから使えるよ。</p>
+      </section>
+
+      <!-- ===== カゴの中身 ===== -->
+      <section class="view" id="view-detail">
+        <div class="detail-head">
+          <button type="button" class="btn-back" id="btn-back" aria-label="カゴ一覧にもどる">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+          </button>
+          <div>
+            <h2 class="detail-title" id="detail-title">カゴ</h2>
+            <p class="detail-sub" id="detail-sub"></p>
+          </div>
+        </div>
+
+        <div class="detail-basket-visual" id="detail-basket-visual"></div>
+
+        <div class="basket-manage">
+          <button type="button" class="btn btn-sub" id="btn-edit-basket">店名・色を変える</button>
+          <button type="button" class="btn btn-danger" id="btn-delete-basket">このカゴを削除</button>
+        </div>
+
+        <div class="newbasket-form" id="editbasket-form">
+          <h3>店名と色を変える</h3>
+          <input type="text" id="editbasket-name" placeholder="お店の名前" maxlength="10" aria-label="お店の名前" />
+          <div class="swatches" id="edit-swatches" role="group" aria-label="カゴの色を選ぶ"></div>
+          <div class="form-btns">
+            <button type="button" class="btn btn-main" id="editbasket-save">保存する</button>
+            <button type="button" class="btn btn-sub" id="editbasket-cancel">やめる</button>
+          </div>
+        </div>
+
+        <div class="delete-confirm" id="delete-confirm" role="alertdialog" aria-labelledby="delete-confirm-title" aria-describedby="delete-confirm-text">
+          <h3 id="delete-confirm-title">このカゴを削除しますか？</h3>
+          <p id="delete-confirm-text"></p>
+          <div class="form-btns">
+            <button type="button" class="btn btn-danger" id="btn-delete-confirm">削除する</button>
+            <button type="button" class="btn btn-sub" id="btn-delete-cancel">やめる</button>
+          </div>
+        </div>
+
+        <form class="add-card" id="detail-add-form" style="margin-top:26px;">
+          <div class="add-row">
+            <input type="text" id="detail-add-input" placeholder="このカゴに買うものを追加" autocomplete="off" maxlength="40" aria-label="このカゴに買うものを追加" />
+            <button type="submit" class="btn-add" aria-label="追加する">＋</button>
+          </div>
+          <input type="text" class="ime-helper" id="detail-add-helper" aria-hidden="true" autocomplete="off" tabindex="-1" />
+        </form>
+
+        <ul class="item-list" id="item-list"></ul>
+        <div class="empty-note" id="empty-note" hidden>このカゴはまだ空っぽ。<br />買うものを追加してね！</div>
+
+        <div class="detail-actions">
+          <button type="button" class="btn btn-sub" id="btn-clear-done">買えたものを消す</button>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+
+        /* ---------- アイコン（インラインSVG・塗りつぶし） ---------- */
+        var ICONS = {
+          cart: '<svg viewBox="0 0 24 24" fill="#16130e" aria-hidden="true"><path d="M2.8 3.2h2.4l.5 2.6h15.5l-1.8 8.3a2 2 0 0 1-2 1.6H9.2a2 2 0 0 1-2-1.6L5.4 5.4 5 3.2H2.8Z"/><circle cx="10" cy="20.2" r="1.9"/><circle cx="17.6" cy="20.2" r="1.9"/></svg>',
+          cross: '<svg viewBox="0 0 24 24" fill="#16130e" aria-hidden="true"><path d="M9.5 3.5h5V9H20v5.5h-5.5V20h-5v-5.5H4V9h5.5V3.5Z"/></svg>',
+          house: '<svg viewBox="0 0 24 24" fill="#16130e" aria-hidden="true"><path d="M12 2.8 2.6 11h2.7v9.2h5.2v-5.6h3v5.6h5.2V11h2.7L12 2.8Z"/></svg>',
+          store: '<svg viewBox="0 0 24 24" fill="#16130e" aria-hidden="true"><path d="M4.2 3.8h15.6l1.1 4.9a3.3 3.3 0 0 1-6.3 1A3.5 3.5 0 0 1 12 11.6a3.5 3.5 0 0 1-2.6-1.9 3.3 3.3 0 0 1-6.3-1L4.2 3.8ZM4.8 13.4V20.4h14.4v-7h-4.4v7h-5.6v-7H4.8Z"/></svg>',
+          tag: '<svg viewBox="0 0 24 24" fill="#16130e" aria-hidden="true"><path d="M3.2 3.2h7.6l9.7 9.7a2.1 2.1 0 0 1 0 3l-4.6 4.6a2.1 2.1 0 0 1-3 0l-9.7-9.7V3.2Z"/><circle cx="8" cy="8" r="2.1" fill="#fffaf0"/></svg>',
+          basket: '<svg viewBox="0 0 24 24" fill="#16130e" aria-hidden="true"><path d="M5.6 9.2 12 3.4l6.4 5.8c.2.2.1.6-.2.6H5.8c-.3 0-.4-.4-.2-.6ZM4 11.5h16l-1.4 7.6A2.5 2.5 0 0 1 16.1 21H7.9a2.5 2.5 0 0 1-2.5-1.9L4 11.5Zm4.2 2.2v3.6a1 1 0 1 0 2 0v-3.6a1 1 0 1 0-2 0Zm5.6 0v3.6a1 1 0 1 0 2 0v-3.6a1 1 0 1 0-2 0Z"/></svg>',
+          check: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>',
+          trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9.5 7V5.2A1.2 1.2 0 0 1 10.7 4h2.6a1.2 1.2 0 0 1 1.2 1.2V7M6.5 7l.8 12a1.6 1.6 0 0 0 1.6 1.5h6.2a1.6 1.6 0 0 0 1.6-1.5L17.5 7M10 11v5M14 11v5"/></svg>'
+        };
+
+        var PALETTE = ["#35c94a", "#ff5c8a", "#ffc800", "#b7e332", "#7d63f0", "#ff8a3d", "#4db8e8", "#c8c8c8", "#e8382f", "#8a5a33", "#2b6de1", "#2b2b30"];
+
+        /* ---------- 保存（このブラウザに自動で保存） ---------- */
+        var STORAGE_KEY = "pop-shopping-list-v2";
+        var LEGACY_STORAGE_KEY = "pop-shopping-list-v1";
+        var OTHER_BASKET_ID = "b6";
+        function defaultBaskets() {
+          return [
+            { id: "b1", name: "スーパー", color: "#35c94a", icon: "cart", fixed: true },
+            { id: "b2", name: "ドラッグストア", color: "#ff5c8a", icon: "cross", fixed: true },
+            { id: "b3", name: "ホームセンター", color: "#ff8a3d", icon: "house", fixed: true },
+            { id: "b4", name: "コンビニ", color: "#7d63f0", icon: "store", fixed: true },
+            { id: "b5", name: "100円ショップ", color: "#ffc800", icon: "tag", fixed: true },
+            { id: "b6", name: "その他", color: "#c8c8c8", icon: "basket", fixed: true }
+          ];
+        }
+        function parseStored(raw) {
+          try {
+            var data = JSON.parse(raw);
+            if (!data || !Array.isArray(data.baskets) || !Array.isArray(data.items)) return null;
+            return data;
+          } catch (e) { return null; }
+        }
+        /* 旧バージョン（食品カテゴリ版・v1）からお店別（v2）への移行。
+           旧の固定カテゴリ（野菜・魚など）はお店別に合わないため、そのアイテムは
+           「その他」のカゴへ振り替える。買うもの・個数・チェック状態は保持する。
+           ユーザーが自分で作ったカゴ（fixed:false）はそのまま引き継ぐ。 */
+        function migrateLegacyState(legacy) {
+          var newBaskets = defaultBaskets();
+          var usedIds = {};
+          newBaskets.forEach(function (b) { usedIds[b.id] = true; });
+          var idMap = {}; /* 旧カスタムカゴID → 新ID */
+          var maxBasketNum = 6;
+          (legacy.baskets || []).forEach(function (ob) {
+            if (!ob || typeof ob.id !== "string") return;
+            var isCustom = ob.fixed === false ||
+              (ob.fixed === undefined && ["b1", "b2", "b3", "b4", "b5", "b6"].indexOf(ob.id) === -1);
+            if (!isCustom) return; /* 固定の食品カテゴリは移行しない（アイテムは「その他」へ） */
+            var nid = ob.id;
+            if (usedIds[nid]) {
+              do { maxBasketNum++; nid = "b" + maxBasketNum; } while (usedIds[nid]);
+            } else {
+              var m = /^b(\d+)$/.exec(nid);
+              if (m) maxBasketNum = Math.max(maxBasketNum, parseInt(m[1], 10));
+            }
+            usedIds[nid] = true;
+            idMap[ob.id] = nid;
+            newBaskets.push({
+              id: nid,
+              name: (typeof ob.name === "string" && ob.name) ? ob.name : "お店",
+              color: (typeof ob.color === "string" && ob.color) ? ob.color : "#4db8e8",
+              icon: (typeof ob.icon === "string" && ob.icon) ? ob.icon : "store",
+              fixed: false
+            });
+          });
+          var nextBasketId = 7;
+          if (typeof legacy.nextBasketId === "number") nextBasketId = Math.max(nextBasketId, legacy.nextBasketId);
+          nextBasketId = Math.max(nextBasketId, maxBasketNum + 1);
+          var newItems = [];
+          var maxItemId = 0;
+          /* 受け皿は固定で b6 決め打ちにせず「b6があれば b6、無ければ先頭カゴ」 */
+          var fallbackId = null;
+          for (var fi = 0; fi < newBaskets.length; fi++) { if (newBaskets[fi].id === OTHER_BASKET_ID) { fallbackId = OTHER_BASKET_ID; break; } }
+          if (!fallbackId && newBaskets.length > 0) fallbackId = newBaskets[0].id;
+          (legacy.items || []).forEach(function (it) {
+            if (!it || typeof it.name !== "string" || !it.name.trim()) return;
+            var oldBasketId = it.basketId || it.categoryId || it.basket;
+            var target = (oldBasketId && idMap[oldBasketId]) ? idMap[oldBasketId] : fallbackId;
+            var id = (typeof it.id === "number") ? it.id : maxItemId + 1;
+            if (id > maxItemId) maxItemId = id;
+            newItems.push({
+              id: id,
+              basketId: target,
+              name: it.name,
+              qty: (typeof it.qty === "number" && it.qty >= 1) ? it.qty : 1,
+              done: !!it.done
+            });
+          });
+          var nextItemId = maxItemId + 1;
+          if (typeof legacy.nextItemId === "number") nextItemId = Math.max(nextItemId, legacy.nextItemId);
+          var sel = legacy.selectedBasketId;
+          var selected = (sel && idMap[sel]) ? idMap[sel] : (newItems.length > 0 ? fallbackId : (fallbackId || "b1"));
+          return {
+            baskets: newBaskets,
+            items: newItems,
+            nextItemId: nextItemId,
+            nextBasketId: nextBasketId,
+            selectedBasketId: selected
+          };
+        }
+        function loadState() {
+          try {
+            var raw = window.localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+              var data = parseStored(raw);
+              if (!data || data.baskets.length === 0) return null;
+              return data;
+            }
+            /* v2が無い場合のみ、v1があれば読み込んで移行し、v2形式で保存する */
+            var legacyRaw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+            if (!legacyRaw) return null;
+            var legacy = parseStored(legacyRaw);
+            if (!legacy) return null;
+            var migrated = migrateLegacyState(legacy);
+            try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated)); } catch (e) { /* 保存できなくても移行データで開く */ }
+            return migrated;
+          } catch (e) { return null; }
+        }
+        function saveState() {
+          try {
+            window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+              baskets: baskets, items: items,
+              nextItemId: nextItemId, nextBasketId: nextBasketId,
+              selectedBasketId: selectedBasketId
+            }));
+          } catch (e) { /* 保存できない環境では、開いている間だけ保持する */ }
+        }
+
+        /* ---------- 状態 ---------- */
+        var baskets = defaultBaskets();
+        var items = []; /* {id, basketId, name, qty, done} */
+        var nextItemId = 1;
+        var nextBasketId = 7;
+        var selectedBasketId = "b1";
+        var savedState = loadState();
+        if (savedState) {
+          baskets = savedState.baskets;
+          /* 旧表示名「そのた」で保存された固定カゴ b6 は「その他」に読み替える（ID・アイテムはそのまま） */
+          baskets.forEach(function (b) { if (b && b.id === "b6" && b.name === "そのた") b.name = "その他"; });
+          items = savedState.items;
+          if (typeof savedState.nextItemId === "number") nextItemId = savedState.nextItemId;
+          if (typeof savedState.nextBasketId === "number") nextBasketId = savedState.nextBasketId;
+          if (typeof savedState.selectedBasketId === "string") selectedBasketId = savedState.selectedBasketId;
+          var selOk = false;
+          for (var si = 0; si < baskets.length; si++) if (baskets[si].id === selectedBasketId) selOk = true;
+          if (!selOk) selectedBasketId = baskets[0].id;
+        }
+        var addQty = 1;
+        var currentBasketId = null;
+        var newBasketColor = PALETTE[5];
+
+        /* ---------- 要素 ---------- */
+        var $ = function (id) { return document.getElementById(id); };
+        var viewHome = $("view-home"), viewDetail = $("view-detail");
+        var grid = $("basket-grid"), chipsBox = $("basket-chips");
+        var addForm = $("add-form"), addInput = $("add-input");
+        var qtyNum = $("qty-num");
+
+        function basketById(id) {
+          for (var i = 0; i < baskets.length; i++) if (baskets[i].id === id) return baskets[i];
+          return null;
+        }
+        function itemsOf(id) { return items.filter(function (it) { return it.basketId === id; }); }
+        function esc(s) {
+          return s.replace(/[&<>"']/g, function (c) {
+            return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+          });
+        }
+        /* 店名プレートは7文字で1行に収まる大きさ。8文字以上は比率で縮小して1行に収める */
+        function nameStyle(name) {
+          var len = (name || "").length;
+          if (len <= 7) return "";
+          return ' style="font-size:' + Math.max(60, Math.round(700 / len)) + '%"';
+        }
+
+        /* ---------- カゴの形のSVG（参考イラストの青いカゴ寄せ） ----------
+           横長・低め（200x152）。真っ直ぐ長い太いフチ、やや窄まる台形本体、
+           中央はカゴ色の店名プレート、左右と下に縦スリット。
+           持ち手はΛ型（Vの逆向き）。中身はアイテムがあるときだけ
+           フチの上からフラットな日用品・食品が顔を出す。 */
+        var svgUid = 0;
+        function isLightColor(hex) {
+          var m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+          if (!m) return false;
+          var n = parseInt(m[1], 16);
+          var r = (n >> 16) & 255, g = (n >> 8) & 255, bl = n & 255;
+          return (0.299 * r + 0.587 * g + 0.114 * bl) > 168;
+        }
+        function basketSVG(b, hasItems) {
+          svgUid++;
+          var uid = svgUid;
+          var cid = "bclip-" + uid;
+          var rid = "rclip-" + uid;
+          /* 参考イラスト（青いWalmartカゴ）通りの横長・低めの形:
+             全体は幅200 x 高さ152（約4:3、持ち手込みでも幅より低く）。
+             真っ直ぐ横に長い太いフチ（両端が少し出る）、そこから下に
+             やや窄まる台形本体、底は平らで角は小さく丸く。
+             持ち手はΛ型（Vの逆向き）：濃い太い2本がフチ前面の左右2点から
+             中央上で合わさる。中央はカゴ色の無地プレート、左右と下に
+             縦スリットがあり、中身の色がスリット越しに見える。 */
+          var body = "M14 68h172l-7 64a12 12 0 0 1-12 10H33a12 12 0 0 1-12-10L14 68z";
+          var s = '<svg class="basket-svg" viewBox="0 0 200 152" aria-hidden="true" focusable="false">';
+          s += '<defs>' +
+            '<clipPath id="' + cid + '"><path d="' + body + '"/></clipPath>' +
+            '<clipPath id="' + rid + '"><rect x="4" y="50" width="192" height="20" rx="10"/></clipPath>' +
+          '</defs>';
+          if (hasItems) {
+            /* 中身：参考イラストのフラットなべた塗りシルエット。
+               フチの上から日用品・食品が顔を出す（買うものがあるカゴだけ） */
+            s += '<g>' +
+              /* 結んだ袋もの（水色） */
+              '<path d="M64 52 L70 31 Q67 19 58 11 Q70 9 76 17 Q83 8 91 13 Q83 21 85 31 L91 52 Z" fill="#a9d6f5"/>' +
+              '<path d="M70 31 Q77 37 85 31" fill="none" stroke="#7fb6e6" stroke-width="2"/>' +
+              /* 赤い箱もの */
+              '<g transform="rotate(-8 36 44)"><rect x="12" y="35" width="48" height="19" rx="2" fill="#e23a2e"/><rect x="12" y="35" width="11" height="19" fill="#c02a1f"/></g>' +
+              /* 緑のボトル */
+              '<rect x="37" y="17" width="14" height="13" rx="2" fill="#176b32"/>' +
+              '<path d="M33 52 L37 30 H51 L55 52 Z" fill="#2fa84f"/>' +
+              '<path d="M44 30 H51 L55 52 H44 Z" fill="#24853e"/>' +
+              /* バゲット（茶色・斜め） */
+              '<g transform="rotate(22 122 34)"><rect x="115" y="8" width="15" height="46" rx="7.5" fill="#d99a4e"/><g fill="#f3d19a"><ellipse cx="122" cy="20" rx="4.6" ry="2.2"/><ellipse cx="122" cy="34" rx="4.6" ry="2.2"/></g></g>' +
+              /* 白い牛乳パック＋青キャップ */
+              '<path d="M90 52 V31 L102 21 L114 31 V52 Z" fill="#fffdf7"/>' +
+              '<path d="M90 31 L102 21 L114 31 Z" fill="#efe8d3"/>' +
+              '<ellipse cx="108" cy="35" rx="6.5" ry="3.6" fill="#2979e8"/>' +
+              /* スプレーボトル（黄緑のヘッド＋緑の本体） */
+              '<path d="M128 52 V39 H147 V52 Z" fill="#2fa84f"/>' +
+              '<path d="M130 39 V29 H148 L155 21 L156 27 L149 33 V39 Z" fill="#b9d97a"/>' +
+              '<rect x="152" y="19" width="7" height="7" rx="1.5" fill="#57b83e"/>' +
+              /* ピンクのポンプボトル */
+              '<path d="M160 52 V41 H180 V52 Z" fill="#ff7aa8"/>' +
+              '<path d="M164 41 V31 H178 L183 26 L184 32 L179 36 V41 Z" fill="#ffa4c2"/>' +
+              '<rect x="160" y="46" width="20" height="6" fill="#f45f8f"/>' +
+            '</g>';
+          }
+          /* 本体（お店の色） */
+          s += '<path d="' + body + '" fill="' + b.color + '"/>';
+          s += '<g clip-path="url(#' + cid + ')">';
+          /* スリットは中身の有無にかかわらず常に白（空のときと同じ見え方）。
+             カゴ本体・フチ・プレートはお店の単色のまま固定し、カラフルにしない */
+          var slitCols = [25, 43, 61, 79, 97, 115, 133, 151];
+          var slitRows = [{ y: 77, h: 15 }, { y: 99, h: 15 }, { y: 130, h: 7 }];
+          slitRows.forEach(function (row) {
+            slitCols.forEach(function (x) {
+              s += '<rect x="' + x + '" y="' + row.y + '" width="11" height="' + row.h + '" rx="2" fill="#ffffff"/>';
+            });
+          });
+          /* 本体の陰影：右側と下側を濃く、上を少し明るく */
+          s += '<rect x="152" y="68" width="34" height="74" fill="#000000" opacity=".15"/>' +
+               '<rect x="14" y="128" width="172" height="14" fill="#000000" opacity=".13"/>' +
+               '<rect x="14" y="68" width="172" height="6" fill="#ffffff" opacity=".18"/>';
+          s += '</g>';
+          /* 店名プレート：中央のカゴ色の無地プレート（スリットなし） */
+          s += '<rect x="34" y="84" width="132" height="40" rx="6" fill="' + b.color + '"/>';
+          s += '<rect x="34" y="84" width="132" height="40" rx="6" fill="#000000" opacity=".05"/>';
+          /* 本体の輪郭 */
+          s += '<path d="' + body + '" fill="none" stroke="#16130e" stroke-width="3.5"/>';
+          /* フチ：真っ直ぐ横に長い太い形、両端が少し出る。下側に陰影 */
+          s += '<rect x="4" y="50" width="192" height="20" rx="10" fill="' + b.color + '"/>';
+          s += '<g clip-path="url(#' + rid + ')"><rect x="4" y="61" width="192" height="9" fill="#000000" opacity=".14"/><rect x="4" y="50" width="192" height="6" fill="#ffffff" opacity=".22"/></g>';
+          s += '<rect x="4" y="50" width="192" height="20" rx="10" fill="none" stroke="#16130e" stroke-width="3.5"/>';
+          /* 持ち手：Λ型（Vの逆向き）。濃い太い2本がフチ前面の左右から中央上で合わさる */
+          s += '<path d="M63 64 L100 9 L137 64" fill="none" stroke="#232338" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>';
+          s += '<path d="M63 64 L100 9 L137 64" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".14" transform="translate(-2.5 -1)"/>';
+          s += "</svg>";
+          return s;
+        }
+
+        /* ---------- ホーム描画 ---------- */
+        function renderChips() {
+          chipsBox.innerHTML = "";
+          baskets.forEach(function (b) {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "chip";
+            btn.setAttribute("aria-pressed", b.id === selectedBasketId ? "true" : "false");
+            btn.innerHTML = '<span class="dotc" style="background:' + b.color + '"></span>' + esc(b.name);
+            btn.addEventListener("click", function () { selectedBasketId = b.id; saveState(); renderChips(); });
+            chipsBox.appendChild(btn);
+          });
+        }
+
+        function renderGrid() {
+          grid.innerHTML = "";
+          baskets.forEach(function (b) {
+            var list = itemsOf(b.id);
+            var remain = list.filter(function (it) { return !it.done; });
+            var remainQty = remain.reduce(function (s, it) { return s + it.qty; }, 0);
+
+            var card = document.createElement("button");
+            card.type = "button";
+            card.className = "basket-card";
+            card.setAttribute("data-basket-id", b.id);
+            card.setAttribute("aria-label", b.name + "のカゴを開く");
+
+            var countHtml;
+            if (list.length === 0) {
+              countHtml = '<span class="basket-count">空っぽ</span>';
+            } else if (remain.length === 0) {
+              countHtml = '<span class="basket-count done">ぜんぶ買えた！</span>';
+            } else {
+              countHtml = '<span class="basket-count">あと ' + remainQty + " 個</span>";
+            }
+
+            card.innerHTML =
+              basketSVG(b, list.length > 0) +
+              '<span class="basket-plate-text ' + (isLightColor(b.color) ? "on-light" : "on-dark") + '">' +
+                '<span class="basket-name"' + nameStyle(b.name) + ">" + esc(b.name) + "</span>" +
+                countHtml +
+              "</span>";
+            card.addEventListener("pointerdown", onCardPointerDown);
+            card.addEventListener("click", function () {
+              if (reorderMode) return; /* 並び替え中はタップで開かない */
+              openBasket(b.id);
+            });
+            grid.appendChild(card);
+          });
+
+          /* 新しいカゴカード */
+          var add = document.createElement("button");
+          add.type = "button";
+          add.className = "basket-card";
+          add.setAttribute("aria-label", "新しいカゴを作る");
+          add.innerHTML =
+            basketSVG({ color: "#e6dfca" }, false) +
+            '<span class="basket-plate-text on-light"><span class="basket-name">＋ 新しいカゴ</span></span>';
+          add.addEventListener("click", function () {
+            $("newbasket-form").classList.add("open");
+            renderNewBasketPreview();
+            $("newbasket-name").focus();
+          });
+          grid.appendChild(add);
+        }
+
+        function renderSummary() {
+          var total = items.reduce(function (s, it) { return s + it.qty; }, 0);
+          var done = items.filter(function (it) { return it.done; }).reduce(function (s, it) { return s + it.qty; }, 0);
+          $("remain-chip").textContent = "あと " + (total - done) + " 個";
+          var wrap = $("progress-wrap");
+          if (items.length === 0) { wrap.hidden = true; return; }
+          wrap.hidden = false;
+          $("progress-text").textContent = done + " / " + total + " 個";
+          $("progress-fill").style.width = (total === 0 ? 0 : Math.round(done / total * 100)) + "%";
+          $("done-banner").classList.toggle("show", total > 0 && done === total);
+        }
+
+        function renderHome() { saveState(); renderChips(); renderGrid(); renderSummary(); }
+
+        /* ---------- アイテム追加 ---------- */
+        function addItem(basketId, name, qty) {
+          name = (name || "").trim();
+          if (!name || !basketById(basketId)) return false;
+          items.push({ id: nextItemId++, basketId: basketId, name: name, qty: qty || 1, done: false });
+          return true;
+        }
+
+        /* 変換確定 Enter の誤送信ガード：
+           日本語入力（IME）の変換確定の Enter でフォームが送信されてしまうと、
+           変換途中の文字が追加されたりキーボードが閉じたりして、続けて
+           入力できなくなることがある。変換中の Enter は送信させない。
+           判定はイベント引数のネイティブ情報 e.isComposing のみを使う
+           （手動の状態管理は固着の原因になるので持たない）。 */
+        function guardImeEnter(input) {
+          input.addEventListener("keydown", function (e) {
+            if (e.key === "Enter" && e.isComposing) {
+              e.preventDefault();
+            }
+          });
+        }
+        guardImeEnter(addInput);
+
+        /* ---------- 変換中テキストの確定（補助入力欄方式・4回目の修正） ----------
+           未変換テキスト（例「あ」）がある状態で「＋」を押すと次が打てなくなる
+           問題への対策。過去に駄目だった方式（追加後 focus 復帰／blur→消去→
+           focus／入力欄の clone 差し替え／同一要素のまま value='' だけ）は
+           すべてやめ、今回は「補助入力欄で変換を確定させる」方式にする：
+           ・各追加フォームに画面に見えない補助 input（.ime-helper）を置く。
+           ・変換中に「＋」が押されたら、click ハンドラの中でまず補助 input へ
+             同期的に focus() する。入力欄→入力欄へのフォーカス移動では
+             キーボードは開いたままになり（iOS でも閉じない）、その移動で
+             未変換テキストの composition が確定する（compositionend 発火）。
+           ・確定後に、確定済みの値で追加処理を行い、入力欄を value='' に
+             してから入力欄へ focus() を戻す。この時点ではキーボードが
+             開いたままなので、ジェスチャ外の focus() でもフォーカスが移る。
+           ・変換中でない通常時は従来通り即追加する。
+           ・変換中かどうかの追跡フラグは compositionend で必ず解除し、
+             確定処理の完了時にも解除するので固着しない。 */
+        function createCommitAdder(input, helper, doAdd) {
+          var composing = false;
+          var pending = false;
+          input.addEventListener("compositionstart", function () { composing = true; });
+          input.addEventListener("compositionend", function () { composing = false; });
+          return function requestAdd() {
+            if (pending) return;
+            if (!composing) { doAdd(); return; }
+            pending = true;
+            var settled = false;
+            /* フォーカス移動でブラウザがスクロールして画面が上下に動くのを防ぐため、
+               移動前のスクロール位置を覚えておき、確定後にずれていたら戻す
+               （確定フロー自体には手を入れない） */
+            var savedScrollY = window.scrollY || window.pageYOffset || 0;
+            function finish() {
+              if (settled) return;
+              settled = true;
+              pending = false;
+              composing = false; /* フォーカス移動で確定済み。compositionend 側でも解除される */
+              input.removeEventListener("compositionend", finish);
+              helper.removeEventListener("focus", onHelperFocus);
+              doAdd();
+              restoreScroll();
+              /* フォーカス復帰直後に遅れてスクロールが動く場合に備え、次フレームでも戻す */
+              if (window.requestAnimationFrame) window.requestAnimationFrame(restoreScroll);
+            }
+            function restoreScroll() {
+              if ((window.scrollY || window.pageYOffset || 0) !== savedScrollY) {
+                window.scrollTo(0, savedScrollY);
+              }
+            }
+            function onHelperFocus() {
+              /* compositionend が発火しない環境でも、フォーカス移動の
+                 完了をもって確定済みとして進める（保険）。
+                 二重実行は settled で防ぐ */
+              setTimeout(finish, 0);
+            }
+            input.addEventListener("compositionend", finish);
+            helper.addEventListener("focus", onHelperFocus);
+            /* preventScroll: フォーカス移動で画面がスクロールしないようにする */
+            helper.focus({ preventScroll: true });
+            /* 最終保険：どちらのイベントも来なければ短時間で確定扱いにし、
+               pending が固着して以後追加できなくなる事態を防ぐ */
+            setTimeout(finish, 300);
+          };
+        }
+
+        function submitHomeAdd() {
+          if (addItem(selectedBasketId, addInput.value, addQty)) {
+            addQty = 1; qtyNum.textContent = "1";
+            addInput.value = "";
+            renderHome();
+          }
+          /* preventScroll: フォーカスを戻すときに画面がスクロールしないようにする */
+          addInput.focus({ preventScroll: true });
+        }
+        var requestHomeAdd = createCommitAdder(addInput, $("add-helper"), submitHomeAdd);
+        addForm.addEventListener("submit", function (e) {
+          e.preventDefault();
+          requestHomeAdd();
+        });
+        addForm.querySelector(".btn-add").addEventListener("click", function (e) {
+          e.preventDefault(); /* フォーム送信と二重に追加しない */
+          requestHomeAdd();
+        });
+        $("qty-minus").addEventListener("click", function () {
+          addQty = Math.max(1, addQty - 1); qtyNum.textContent = String(addQty);
+        });
+        $("qty-plus").addEventListener("click", function () {
+          addQty = Math.min(99, addQty + 1); qtyNum.textContent = String(addQty);
+        });
+
+        /* ---------- 新しいカゴ ---------- */
+        var swatchBox = $("swatches");
+        PALETTE.forEach(function (c) {
+          var s = document.createElement("button");
+          s.type = "button";
+          s.className = "swatch";
+          s.style.background = c;
+          s.setAttribute("aria-label", "色 " + c);
+          s.setAttribute("aria-pressed", c === newBasketColor ? "true" : "false");
+          s.addEventListener("click", function () {
+            newBasketColor = c;
+            var all = swatchBox.querySelectorAll(".swatch");
+            for (var i = 0; i < all.length; i++) all[i].setAttribute("aria-pressed", "false");
+            s.setAttribute("aria-pressed", "true");
+            renderNewBasketPreview();
+          });
+          swatchBox.appendChild(s);
+        });
+        /* 新しいカゴのプレビュー：選んだ色（と入力中の店名）をその場でカゴに反映して見せる */
+        function renderNewBasketPreview() {
+          var name = $("newbasket-name").value.trim() || "新しいカゴ";
+          $("newbasket-preview").innerHTML =
+            '<div class="basket-visual-inner">' +
+              basketSVG({ color: newBasketColor }, false) +
+              '<span class="basket-plate-text ' + (isLightColor(newBasketColor) ? "on-light" : "on-dark") + '">' +
+                '<span class="basket-name"' + nameStyle(name) + ">" + esc(name) + "</span>" +
+                '<span class="basket-count">空っぽ</span>' +
+              "</span>" +
+            "</div>";
+        }
+        $("newbasket-name").addEventListener("input", renderNewBasketPreview);
+        $("newbasket-cancel").addEventListener("click", function () {
+          $("newbasket-form").classList.remove("open");
+          $("newbasket-name").value = "";
+        });
+        $("newbasket-create").addEventListener("click", function () {
+          var name = $("newbasket-name").value.trim();
+          if (!name) { $("newbasket-name").focus(); return; }
+          var b = { id: "b" + nextBasketId++, name: name, color: newBasketColor, icon: "store", fixed: false };
+          baskets.push(b);
+          selectedBasketId = b.id;
+          $("newbasket-name").value = "";
+          $("newbasket-form").classList.remove("open");
+          renderHome();
+        });
+
+        /* ---------- カゴ詳細 ---------- */
+        function openBasket(id) {
+          currentBasketId = id;
+          renderDetail();
+          viewHome.classList.remove("active");
+          viewDetail.classList.add("active");
+          window.scrollTo(0, 0);
+        }
+        function closeBasket() {
+          currentBasketId = null;
+          viewDetail.classList.remove("active");
+          viewHome.classList.add("active");
+          renderHome();
+          window.scrollTo(0, 0);
+        }
+        $("btn-back").addEventListener("click", closeBasket);
+
+        /* 詳細画面の大きなカゴ表示のHTML。色の編集中は、保存前の
+           選んだ色でこの表示だけを描き直してプレビューする */
+        function detailVisualHtml(b) {
+          var list = itemsOf(b.id);
+          var remainQty = list.filter(function (it) { return !it.done; }).reduce(function (s, it) { return s + it.qty; }, 0);
+          var detailCountHtml;
+          if (list.length === 0) {
+            detailCountHtml = '<span class="basket-count">空っぽ</span>';
+          } else if (remainQty === 0) {
+            detailCountHtml = '<span class="basket-count done">ぜんぶ買えた！</span>';
+          } else {
+            detailCountHtml = '<span class="basket-count">あと ' + remainQty + " 個</span>";
+          }
+          return '<div class="basket-visual-inner">' +
+              basketSVG(b, list.length > 0) +
+              '<span class="basket-plate-text ' + (isLightColor(b.color) ? "on-light" : "on-dark") + '">' +
+                '<span class="basket-name"' + nameStyle(b.name) + ">" + esc(b.name) + "</span>" +
+                detailCountHtml +
+              "</span>" +
+            "</div>" +
+            '<p class="detail-visual-text">' +
+              (list.length === 0 ? "空っぽのカゴ" : (remainQty === 0 ? "ぜんぶ買えた！" : "お買い物中… あと " + remainQty + " 個")) +
+            "</p>";
+        }
+
+        function renderDetail() {
+          saveState();
+          var b = basketById(currentBasketId);
+          if (!b) { closeBasket(); return; }
+          $("editbasket-form").classList.remove("open");
+          var list = itemsOf(b.id);
+          var remainQty = list.filter(function (it) { return !it.done; }).reduce(function (s, it) { return s + it.qty; }, 0);
+          var totalQty = list.reduce(function (s, it) { return s + it.qty; }, 0);
+
+          $("delete-confirm").classList.remove("open");
+          $("detail-title").textContent = b.name;
+          $("detail-sub").textContent = list.length === 0 ? "まだ何も入ってないよ" : "あと " + remainQty + " 個 ／ 全 " + totalQty + " 個";
+          $("detail-basket-visual").innerHTML = detailVisualHtml(b);
+          /* 全カゴ（「その他」b6 を含む）に削除ボタンを表示する */
+          $("btn-delete-basket").style.display = "";
+          $("btn-clear-done").disabled = !list.some(function (it) { return it.done; });
+
+          var ul = $("item-list");
+          ul.innerHTML = "";
+          /* 未購入を上、買えたものを下に */
+          var sorted = list.slice().sort(function (a, c) { return (a.done ? 1 : 0) - (c.done ? 1 : 0); });
+          sorted.forEach(function (it) {
+            var li = document.createElement("li");
+            li.className = "item" + (it.done ? " done" : "");
+
+            var check = document.createElement("button");
+            check.type = "button";
+            check.className = "item-check";
+            check.setAttribute("aria-pressed", it.done ? "true" : "false");
+            check.setAttribute("aria-label", esc(it.name) + (it.done ? "のチェックを外す" : "を買えたことにする"));
+            check.innerHTML = '<span class="box">' + ICONS.check + "</span>";
+            check.addEventListener("click", function () { it.done = !it.done; renderDetail(); renderSummary(); });
+
+            var name = document.createElement("span");
+            name.className = "item-name";
+            name.textContent = it.name;
+
+            var qty = document.createElement("span");
+            qty.className = "qty-ctrl";
+            var minus = document.createElement("button");
+            minus.type = "button"; minus.className = "qty-btn"; minus.textContent = "−";
+            minus.setAttribute("aria-label", esc(it.name) + "の個数を減らす");
+            minus.addEventListener("click", function () {
+              if (it.qty > 1) { it.qty--; renderDetail(); renderSummary(); }
+            });
+            var num = document.createElement("span");
+            num.className = "qty-num"; num.textContent = String(it.qty);
+            var plus = document.createElement("button");
+            plus.type = "button"; plus.className = "qty-btn"; plus.textContent = "＋";
+            plus.setAttribute("aria-label", esc(it.name) + "の個数を増やす");
+            plus.addEventListener("click", function () {
+              if (it.qty < 99) { it.qty++; renderDetail(); renderSummary(); }
+            });
+            qty.appendChild(minus); qty.appendChild(num); qty.appendChild(plus);
+
+            var del = document.createElement("button");
+            del.type = "button";
+            del.className = "item-del";
+            del.setAttribute("aria-label", esc(it.name) + "を消す");
+            del.innerHTML = ICONS.trash;
+            del.addEventListener("click", function () {
+              items = items.filter(function (x) { return x.id !== it.id; });
+              renderDetail(); renderSummary();
+            });
+
+            li.appendChild(check); li.appendChild(name); li.appendChild(qty); li.appendChild(del);
+            ul.appendChild(li);
+          });
+          $("empty-note").hidden = list.length !== 0;
+        }
+
+        var detailAddInput = $("detail-add-input");
+        guardImeEnter(detailAddInput);
+        /* ホームと同じ「補助入力欄で変換を確定させる」方式：
+           変換中に＋が押されたら補助 input へフォーカスを移して
+           composition を確定させてから追加し、入力欄へフォーカスを戻す。
+           変換中でなければ即追加する */
+        function submitDetailAdd() {
+          if (addItem(currentBasketId, detailAddInput.value, 1)) {
+            detailAddInput.value = "";
+            renderDetail(); renderSummary();
+          }
+          /* preventScroll: フォーカスを戻すときに画面がスクロールしないようにする */
+          detailAddInput.focus({ preventScroll: true });
+        }
+        var requestDetailAdd = createCommitAdder(detailAddInput, $("detail-add-helper"), submitDetailAdd);
+        $("detail-add-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          requestDetailAdd();
+        });
+        $("detail-add-form").querySelector(".btn-add").addEventListener("click", function (e) {
+          e.preventDefault(); /* フォーム送信と二重に追加しない */
+          requestDetailAdd();
+        });
+        $("btn-clear-done").addEventListener("click", function () {
+          items = items.filter(function (it) { return !(it.basketId === currentBasketId && it.done); });
+          renderDetail(); renderSummary();
+        });
+        /* ---------- カゴの削除（確認ステップ付き） ----------
+           ・全カゴ（「その他」b6 を含む）が削除対象
+           ・削除すると、そのカゴに入っているアイテムも一緒に削除される
+             （他のカゴへは移さない）。中身がある場合は確認パネルで
+             「中身も一緒に消える」旨をはっきり伝えてから削除する
+           ・最後の1つだけのカゴは削除できない（カゴが0個になるのを防ぐ）
+           ・削除は saveState()（キー pop-shopping-list-v2）で即保存される */
+        $("btn-delete-basket").addEventListener("click", function () {
+          var b = basketById(currentBasketId);
+          if (!b) return;
+          $("editbasket-form").classList.remove("open");
+          if (baskets.length <= 1) {
+            /* 最後の1つ：確認ではなく削除できない旨を表示する */
+            $("delete-confirm-title").textContent = "このカゴは削除できません";
+            $("delete-confirm-text").textContent = "「" + b.name + "」は最後の1つのカゴです。カゴが1つも無くなってしまうので削除できません。別のカゴを作ってから削除してね。";
+            $("btn-delete-confirm").style.display = "none";
+            $("delete-confirm").classList.add("open");
+            $("btn-delete-cancel").focus();
+            return;
+          }
+          $("delete-confirm-title").textContent = "このカゴを削除しますか？";
+          $("btn-delete-confirm").style.display = "";
+          var list = itemsOf(b.id);
+          var text;
+          if (list.length === 0) {
+            text = "「" + b.name + "」は空っぽです。このカゴを削除します。";
+          } else {
+            var totalQty = list.reduce(function (s, it) { return s + it.qty; }, 0);
+            text = "「" + b.name + "」には " + list.length + " 件（合計 " + totalQty + " 個）の買い物が入っています。" +
+              "このカゴを削除すると、中身の " + list.length + " 件も一緒にすべて消えてしまいますが、大丈夫ですか？";
+          }
+          $("delete-confirm-text").textContent = text;
+          $("delete-confirm").classList.add("open");
+          $("btn-delete-cancel").focus();
+        });
+        $("btn-delete-cancel").addEventListener("click", function () {
+          $("delete-confirm").classList.remove("open");
+        });
+        $("btn-delete-confirm").addEventListener("click", function () {
+          var b = basketById(currentBasketId);
+          if (!b) { $("delete-confirm").classList.remove("open"); return; }
+          if (baskets.length <= 1) { $("delete-confirm").classList.remove("open"); return; }
+          var deletingId = b.id;
+          /* 中身も一緒に削除する（他のカゴへは移さない） */
+          items = items.filter(function (it) { return it.basketId !== deletingId; });
+          baskets = baskets.filter(function (x) { return x.id !== deletingId; });
+          if (selectedBasketId === deletingId) selectedBasketId = baskets[0].id;
+          if (!basketById(selectedBasketId) && baskets.length > 0) selectedBasketId = baskets[0].id;
+          $("delete-confirm").classList.remove("open");
+          saveState();
+          closeBasket();
+        });
+
+        /* ---------- 店名・色の編集（既存の全カゴが対象） ----------
+           アイテムはカゴIDで紐づいているので、名前と色だけ変えても
+           中身はそのまま残る。変更は saveState() で即保存される。 */
+        var editColor = PALETTE[0];
+        var editSwatchBox = $("edit-swatches");
+        function renderEditSwatches() {
+          editSwatchBox.innerHTML = "";
+          PALETTE.forEach(function (c) {
+            var s = document.createElement("button");
+            s.type = "button";
+            s.className = "swatch";
+            s.style.background = c;
+            s.setAttribute("aria-label", "色 " + c);
+            s.setAttribute("aria-pressed", c === editColor ? "true" : "false");
+            s.addEventListener("click", function () {
+              editColor = c;
+              renderEditSwatches();
+              /* 選んだ色を、保存する前に上の大きなカゴへその場で反映して見せる */
+              var b = basketById(currentBasketId);
+              if (b) {
+                $("detail-basket-visual").innerHTML = detailVisualHtml({
+                  id: b.id, name: b.name, color: editColor, icon: b.icon, fixed: b.fixed
+                });
+              }
+            });
+            editSwatchBox.appendChild(s);
+          });
+        }
+        function openEditForm() {
+          var b = basketById(currentBasketId);
+          if (!b) return;
+          $("delete-confirm").classList.remove("open");
+          $("editbasket-name").value = b.name;
+          editColor = b.color;
+          renderEditSwatches();
+          $("editbasket-form").classList.add("open");
+          $("editbasket-name").focus();
+        }
+        $("btn-edit-basket").addEventListener("click", openEditForm);
+        $("editbasket-cancel").addEventListener("click", function () {
+          /* プレビューで変わった色を保存済みの色に戻して描き直す（フォームも閉じる） */
+          renderDetail();
+        });
+        $("editbasket-save").addEventListener("click", function () {
+          var b = basketById(currentBasketId);
+          if (!b) return;
+          var name = $("editbasket-name").value.trim();
+          if (!name) { $("editbasket-name").focus(); return; }
+          b.name = name;
+          b.color = editColor;
+          $("editbasket-form").classList.remove("open");
+          renderDetail(); /* renderDetail 内で saveState() され、詳細・プレート・タイトルが更新される */
+          renderSummary();
+        });
+
+        /* ---------- カゴの並び替え（長押しでモード開始・ドラッグで入れ替え） ----------
+           ・一覧のカゴカードを約500ms長押しすると並び替えモードに入る
+             （指が動いたらスクロールとみなして長押しは取り消し。通常タップ＝開く、は従来通り）
+           ・モード中はカードが少し揺れて点線の枠が付き、上部に「並び替え中」＋「完了」バーが出る
+           ・ドラッグ中はポインターに追従し、近づいた位置のカードとその場で入れ替わる
+           ・確定した順番は baskets 配列の順序そのものとして saveState()
+             （キー pop-shopping-list-v2）に即保存され、再読み込み後も維持される
+           ・アイテムやカゴの中身には一切触れない。「新しいカゴ」カードは対象外 */
+        var reorderMode = false;
+        var press = null; /* {card, pointerId, startX, startY, timer, dragging, cards, naturals, order, dragSlot, dragNat} */
+
+        function enterReorder() {
+          if (reorderMode) return;
+          reorderMode = true;
+          grid.classList.add("reordering");
+          $("reorder-bar").classList.add("show");
+        }
+        function exitReorder() {
+          reorderMode = false;
+          grid.classList.remove("reordering");
+          $("reorder-bar").classList.remove("show");
+          renderHome();
+        }
+        $("btn-reorder-done").addEventListener("click", exitReorder);
+        /* 長押し時のコールアウト／右クリックメニューを抑止 */
+        grid.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+        function onCardPointerDown(e) {
+          if (e.button !== undefined && e.button !== 0) return; /* 左ボタン／タッチのみ */
+          if (press) return;
+          var card = e.currentTarget;
+          press = {
+            card: card, pointerId: e.pointerId,
+            startX: e.clientX, startY: e.clientY,
+            timer: null, dragging: false,
+            cards: null, naturals: null, order: null, dragSlot: -1, dragNat: null
+          };
+          if (reorderMode) {
+            startDrag(); /* モード中は長押しなしでそのままドラッグ開始 */
+          } else {
+            press.timer = window.setTimeout(function () {
+              if (!press) return;
+              enterReorder();
+              startDrag();
+            }, 500);
+          }
+        }
+
+        function startDrag() {
+          if (!press) return;
+          press.dragging = true;
+          var cards = Array.prototype.slice.call(grid.querySelectorAll(".basket-card[data-basket-id]"));
+          press.cards = cards;
+          press.naturals = cards.map(function (c) {
+            var r = c.getBoundingClientRect();
+            return { left: r.left, top: r.top, width: r.width, height: r.height };
+          });
+          press.order = cards.slice(); /* order[スロット] = カード要素 */
+          press.dragSlot = cards.indexOf(press.card);
+          press.dragNat = press.naturals[press.dragSlot];
+          press.card.classList.add("dragging");
+          press.card.style.position = "relative";
+          press.card.style.transition = "none";
+          grid.classList.add("drag-active");
+          try { press.card.setPointerCapture(press.pointerId); } catch (err) { /* 取れなくても window 側で追う */ }
+        }
+
+        function moveDrag(dx, dy) {
+          press.card.style.transform = "translate(" + dx + "px," + dy + "px) scale(1.04)";
+          /* ドラッグ中カードの中心に一番近いスロットを探す */
+          var cx = press.dragNat.left + press.dragNat.width / 2 + dx;
+          var cy = press.dragNat.top + press.dragNat.height / 2 + dy;
+          var target = press.dragSlot, best = Infinity;
+          for (var i = 0; i < press.naturals.length; i++) {
+            var n = press.naturals[i];
+            var ddx = (n.left + n.width / 2) - cx, ddy = (n.top + n.height / 2) - cy;
+            var d = ddx * ddx + ddy * ddy;
+            if (d < best) { best = d; target = i; }
+          }
+          if (target === press.dragSlot) return;
+          /* 並びを組み替え、ドラッグ中以外のカードを新しいスロットへ滑らせる */
+          press.order.splice(press.order.indexOf(press.card), 1);
+          press.order.splice(target, 0, press.card);
+          press.dragSlot = target;
+          press.order.forEach(function (el, slotIdx) {
+            if (el === press.card) return;
+            var nat = press.naturals[press.cards.indexOf(el)];
+            var slot = press.naturals[slotIdx];
+            el.style.transition = "transform .18s ease";
+            el.style.transform = "translate(" + (slot.left - nat.left) + "px," + (slot.top - nat.top) + "px)";
+          });
+        }
+
+        window.addEventListener("pointermove", function (e) {
+          if (!press || e.pointerId !== press.pointerId) return;
+          var dx = e.clientX - press.startX, dy = e.clientY - press.startY;
+          if (!press.dragging) {
+            /* 長押し成立前に指が動いたらスクロール等とみなして取り消す */
+            if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
+              window.clearTimeout(press.timer);
+              press = null;
+            }
+            return;
+          }
+          moveDrag(dx, dy);
+        });
+        /* ドラッグ中だけページスクロールを止める（モード突入時のジェスチャも含む）。
+           通常時は一切妨げない */
+        document.addEventListener("touchmove", function (e) {
+          if (press && press.dragging) e.preventDefault();
+        }, { passive: false });
+
+        function endPress(e) {
+          if (!press || (e && e.pointerId !== press.pointerId)) return;
+          if (press.timer) window.clearTimeout(press.timer);
+          var wasDragging = press.dragging;
+          var orderEls = press.order;
+          press = null;
+          grid.classList.remove("drag-active");
+          if (wasDragging && orderEls) {
+            /* 確定した順番を baskets 配列へ反映して即保存（renderHome 内で saveState される） */
+            var newBaskets = [];
+            orderEls.forEach(function (el) {
+              var b = basketById(el.getAttribute("data-basket-id"));
+              if (b) newBaskets.push(b);
+            });
+            baskets.forEach(function (b) { if (newBaskets.indexOf(b) === -1) newBaskets.push(b); });
+            baskets = newBaskets;
+            renderHome(); /* チップ・グリッドも新しい順で描き直す（モード表示は grid のクラスのまま維持） */
+          }
+        }
+        window.addEventListener("pointerup", endPress);
+        window.addEventListener("pointercancel", endPress);
+
+        renderHome();
+      })();
+    </script>
+  </body>
+</html>
